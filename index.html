@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Interactivo: Base de Datos Inmobiliaria</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Tailwind Config for Custom Palette -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f4f6f8',
+                            100: '#e4e9f0',
+                            500: '#3b5b78', // Warm, calm blue
+                            600: '#2c455c',
+                            900: '#152433'
+                        },
+                        accent: {
+                            500: '#d97757', // Warm terracotta for contrast
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base styles & typography */
+        body {
+            background-color: #f4f6f8; /* brand-50 */
+            color: #152433; /* brand-900 */
+        }
+
+        /* <!-- Chosen Palette: "Coastal Architecture" (Warm neutrals, slate blues, terracotta accents for a professional, grounded real estate feel). -->
+        */
+
+        /* Chart Container Requirements (CRITICAL) */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px; /* Constrain max width for readability */
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh; /* Responsive height */
+            min-height: 250px;
+            max-height: 400px; /* Prevent vertical overflow */
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container.small-chart {
+                max-width: 500px;
+                height: 35vh;
+            }
+        }
+
+        /* Smooth transitions for interactive elements */
+        .nav-item {
+            transition: all 0.3s ease;
+        }
+        .nav-item.active {
+            background-color: #e4e9f0;
+            border-left: 4px solid #3b5b78;
+            font-weight: 600;
+        }
+        
+        /* Hide sections initially */
+        .content-section {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .content-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f4f6f8; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Table styling */
+        .table-row-hover:hover { background-color: #e4e9f0; }
+    </style>
+</head>
+<body class="font-sans antialiased flex h-screen overflow-hidden">
+
+    <!-- 
+    <!-- Application Structure Plan: 
+         Structure: A Sidebar-Navigation Dashboard Layout. 
+         Sections:
+         1. Arquitectura (Structure Overview): Shows the DB schema without SVG, using CSS grid/cards to explain the hierarchy.
+         2. Dashboard (Business Intelligence): Visualizes Query B (Inventory summary) and extrapolated data using Chart.js to show business value.
+         3. Buscador (Interactive Finder): Directly implements Query C (Advanced Search) allowing users to filter a mock dataset representing the 'viviendas' table.
+         4. Optimización (Technical Docs): Translates the markdown recommendations into actionable, styled text blocks.
+         Why: This structure transforms a static technical document into a role-based tool. Managers can look at the Dashboard, developers at the Architecture/Optimizations, and agents/users at the Finder. 
+    -->
+    
+    <!-- Visualization & Content Choices: 
+         1. Report Info: DB Hierarchy -> Goal: Organize/Inform -> Viz: HTML/CSS Flexbox flow -> Library: Tailwind. Justification: Cleaner than a static image, highly responsive. NO SVG.
+         2. Report Info: Inventory/Portfolio Query -> Goal: Compare -> Viz: Bar Chart (Portfolio Value) & Doughnut Chart (Features) -> Library: Chart.js Canvas. Justification: Instantly communicates the business value of the data structure.
+         3. Report Info: Advanced Filter Query -> Goal: Organize/Find -> Viz: Interactive HTML Table with JS Sidebar Filters -> Library: Vanilla JS. Justification: Proves the utility of the database structure in a real-world UI scenario.
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    -->
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-white border-r border-brand-100 flex flex-col h-full shadow-sm z-10 flex-shrink-0">
+        <div class="p-6 border-b border-brand-100">
+            <h1 class="text-xl font-bold text-brand-900 leading-tight">Inmobiliaria DB</h1>
+            <p class="text-sm text-gray-500 mt-1">Explorador Interactivo</p>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li>
+                    <button onclick="navigate('arquitectura')" id="nav-arquitectura" class="nav-item active w-full text-left px-6 py-3 text-brand-600 hover:bg-brand-50 flex items-center gap-3">
+                        <span class="text-lg">🏛️</span> Arquitectura
+                    </button>
+                </li>
+                <li>
+                    <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-item w-full text-left px-6 py-3 text-brand-600 hover:bg-brand-50 flex items-center gap-3">
+                        <span class="text-lg">📊</span> Dashboard de Negocio
+                    </button>
+                </li>
+                <li>
+                    <button onclick="navigate('buscador')" id="nav-buscador" class="nav-item w-full text-left px-6 py-3 text-brand-600 hover:bg-brand-50 flex items-center gap-3">
+                        <span class="text-lg">🔍</span> Buscador Avanzado
+                    </button>
+                </li>
+                <li>
+                    <button onclick="navigate('optimizacion')" id="nav-optimizacion" class="nav-item w-full text-left px-6 py-3 text-brand-600 hover:bg-brand-50 flex items-center gap-3">
+                        <span class="text-lg">⚙️</span> Optimización
+                    </button>
+                </li>
+            </ul>
+        </nav>
+        <div class="p-4 border-t border-brand-100 bg-brand-50 text-xs text-center text-gray-500">
+            Basado en la documentación técnica y esquema SQL proporcionado.
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 h-full overflow-y-auto relative bg-brand-50">
+        
+        <!-- SECTION 1: Arquitectura -->
+        <section id="sec-arquitectura" class="content-section active p-8 max-w-6xl mx-auto">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-brand-900 mb-2">Arquitectura de la Base de Datos</h2>
+                <p class="text-brand-600 text-lg">Esta sección ilustra la jerarquía y las relaciones fundamentales de la base de datos inmobiliaria, permitiendo comprender cómo fluye la información desde la tipología de empresas hasta las viviendas individuales.</p>
+            </header>
+
+            <!-- HTML/CSS Relational Diagram (NO SVG) -->
+            <div class="bg-white p-8 rounded-xl shadow-sm border border-brand-100">
+                <h3 class="text-xl font-semibold mb-6 border-b pb-2">Modelo Relacional (Simplificado)</h3>
+                
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                    
+                    <!-- Nivel 1: Catálogos -->
+                    <div class="w-full md:w-1/4 bg-brand-50 p-4 rounded-lg border border-brand-100 relative">
+                        <div class="text-xs uppercase font-bold text-brand-500 mb-2">Catálogo</div>
+                        <h4 class="font-bold text-brand-900 bg-white p-2 border rounded shadow-sm">🏢 tipos_empresas</h4>
+                        <ul class="text-sm mt-2 space-y-1 text-gray-600">
+                            <li><span class="font-mono text-xs text-accent-500">PK</span> tipoemp_id</li>
+                            <li>tipo</li>
+                        </ul>
+                    </div>
+
+                    <!-- Flecha 1 -->
+                    <div class="hidden md:flex text-3xl text-brand-100 font-bold">⟶</div>
+                    <div class="md:hidden text-3xl text-brand-100 font-bold rotate-90">⟶</div>
+
+                    <!-- Nivel 2: Empresas & Promociones -->
+                    <div class="w-full md:w-1/3 space-y-4">
+                        <div class="bg-white p-4 rounded-lg border border-brand-100 shadow-sm relative">
+                            <div class="text-xs uppercase font-bold text-brand-500 mb-2">Entidad Principal</div>
+                            <h4 class="font-bold text-brand-900 border-b pb-1">🏢 empresas</h4>
+                            <ul class="text-sm mt-2 space-y-1 text-gray-600">
+                                <li><span class="font-mono text-xs text-accent-500">PK</span> empresa_id</li>
+                                <li><span class="font-mono text-xs text-blue-500">FK</span> id_tipo_emp</li>
+                                <li>empresa, ubicacion...</li>
+                            </ul>
+                        </div>
+                        <div class="flex justify-center text-2xl text-brand-100 font-bold">↓</div>
+                        <div class="bg-white p-4 rounded-lg border border-brand-100 shadow-sm relative border-l-4 border-l-brand-500">
+                            <div class="text-xs uppercase font-bold text-brand-500 mb-2">Proyecto</div>
+                            <h4 class="font-bold text-brand-900 border-b pb-1">🏗️ promociones</h4>
+                            <ul class="text-sm mt-2 space-y-1 text-gray-600">
+                                <li><span class="font-mono text-xs text-accent-500">PK</span> promo_id</li>
+                                <li><span class="font-mono text-xs text-blue-500">FK</span> id_empresa</li>
+                                <li>nombre, poblacion...</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Flecha 2 -->
+                    <div class="hidden md:flex text-3xl text-brand-100 font-bold">⟷</div>
+                    <div class="md:hidden text-3xl text-brand-100 font-bold rotate-90">⟷</div>
+
+                    <!-- Nivel 3: Viviendas y Relación -->
+                    <div class="w-full md:w-1/3 space-y-4">
+                        <div class="bg-orange-50 p-3 rounded-lg border border-orange-100 text-center">
+                            <h4 class="font-bold text-sm text-orange-800">🔗 promociones_viviendas</h4>
+                            <p class="text-xs text-orange-600">(Tabla Intermedia N:M)</p>
+                        </div>
+                        <div class="flex justify-center text-2xl text-brand-100 font-bold">↓</div>
+                        <div class="bg-white p-4 rounded-lg border border-brand-100 shadow-sm relative border-l-4 border-l-accent-500">
+                            <div class="text-xs uppercase font-bold text-accent-500 mb-2">Entidad Física</div>
+                            <h4 class="font-bold text-brand-900 border-b pb-1">🏠 viviendas</h4>
+                            <ul class="text-sm mt-2 space-y-1 text-gray-600">
+                                <li><span class="font-mono text-xs text-accent-500">PK</span> vivienda_id</li>
+                                <li>precio, superficie</li>
+                                <li>no_habit, num_banos</li>
+                                <li>terraza, jardin, piscina...</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Seed Data Resumen -->
+            <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-brand-100">
+                    <h4 class="font-bold text-brand-900 mb-2">1. Catálogos Base</h4>
+                    <p class="text-sm text-gray-600">El sistema inicializa con tipos estructurales como <em>Constructora</em>, <em>Promotora</em> y <em>Agencia Inmobiliaria</em>.</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-brand-100">
+                    <h4 class="font-bold text-brand-900 mb-2">2. Proyectos y Dueños</h4>
+                    <p class="text-sm text-gray-600">Ejemplo: <strong>Construcciones Norte S.A.</strong> gestiona el proyecto <strong>Residencial Los Olivos</strong> por valor de 500k€.</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-brand-100">
+                    <h4 class="font-bold text-brand-900 mb-2">3. Unidades (Viviendas)</h4>
+                    <p class="text-sm text-gray-600">Manejo de variables granulares por propiedad: m², habitaciones, baños, piscina, jardín, garaje y precio unitario.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: Dashboard -->
+        <section id="sec-dashboard" class="content-section p-8 max-w-6xl mx-auto">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-brand-900 mb-2">Dashboard de Negocio (Inteligencia de Datos)</h2>
+                <p class="text-brand-600 text-lg">Esta sección ejecuta visualmente la <strong class="text-accent-500">"Consulta B: Resumen de Inventario por Empresa"</strong> del reporte. Utiliza datos extrapolados basados en la estructura semilla para demostrar el análisis financiero y de cartera del esquema.</p>
+            </header>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Gráfico de Barras: Valor de Cartera -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-brand-100 flex flex-col">
+                    <h3 class="text-xl font-bold text-brand-900 mb-1">Valor de Cartera por Empresa</h3>
+                    <p class="text-sm text-gray-500 mb-6">Suma del precio (EUR) de todas las viviendas asociadas a las promociones de cada empresa.</p>
+                    <div class="chart-container flex-grow">
+                        <canvas id="carteraChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Anillo: Distribución de Características -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-brand-100 flex flex-col">
+                    <h3 class="text-xl font-bold text-brand-900 mb-1">Amenidades del Inventario</h3>
+                    <p class="text-sm text-gray-500 mb-6">Porcentaje del total de viviendas registradas que cuentan con características premium.</p>
+                    <div class="chart-container small-chart flex-grow flex items-center justify-center">
+                        <canvas id="amenidadesChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumen Estadístico Rápido -->
+            <div class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-brand-600 text-white p-4 rounded-lg shadow-sm">
+                    <div class="text-sm opacity-80 uppercase tracking-wide">Total Viviendas</div>
+                    <div class="text-3xl font-bold mt-1" id="stat-total-viviendas">-</div>
+                </div>
+                <div class="bg-white border border-brand-100 p-4 rounded-lg shadow-sm">
+                    <div class="text-sm text-gray-500 uppercase tracking-wide">Promociones Activas</div>
+                    <div class="text-3xl font-bold text-brand-900 mt-1">3</div>
+                </div>
+                <div class="bg-white border border-brand-100 p-4 rounded-lg shadow-sm">
+                    <div class="text-sm text-gray-500 uppercase tracking-wide">Precio Medio</div>
+                    <div class="text-3xl font-bold text-brand-900 mt-1" id="stat-precio-medio">-</div>
+                </div>
+                <div class="bg-white border border-brand-100 p-4 rounded-lg shadow-sm">
+                    <div class="text-sm text-gray-500 uppercase tracking-wide">Volumen Total</div>
+                    <div class="text-3xl font-bold text-accent-500 mt-1" id="stat-volumen-total">-</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: Buscador Avanzado -->
+        <section id="sec-buscador" class="content-section p-8 max-w-7xl mx-auto">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-brand-900 mb-2">Buscador Avanzado de Viviendas</h2>
+                <p class="text-brand-600 text-lg">Implementación interactiva de la <strong class="text-accent-500">"Consulta C: Buscador Avanzado"</strong> y la <strong class="text-accent-500">"Consulta A: Listado por Promoción"</strong>. Permite a usuarios finales aplicar filtros multicriterio sobre el inventario.</p>
+            </header>
+
+            <div class="flex flex-col md:flex-row gap-6">
+                <!-- Panel de Filtros -->
+                <div class="w-full md:w-1/4 bg-white p-6 rounded-xl shadow-sm border border-brand-100 h-fit">
+                    <div class="flex justify-between items-center mb-4 pb-2 border-b">
+                        <h3 class="text-lg font-bold">Filtros</h3>
+                        <button onclick="resetFilters()" class="text-xs text-brand-500 hover:text-brand-700 underline">Limpiar</button>
+                    </div>
+
+                    <div class="space-y-5">
+                        <!-- Precio Máximo -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Precio Máximo (€)</label>
+                            <input type="range" id="filter-precio" min="100000" max="600000" step="10000" value="600000" class="w-full accent-brand-500">
+                            <div class="text-right text-xs font-mono text-gray-500 mt-1"><span id="lbl-precio">600,000</span> €</div>
+                        </div>
+
+                        <!-- Habitaciones -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Mín. Habitaciones</label>
+                            <select id="filter-habitaciones" class="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2">
+                                <option value="0">Cualquiera</option>
+                                <option value="1">1+</option>
+                                <option value="2">2+</option>
+                                <option value="3">3+</option>
+                                <option value="4">4+</option>
+                            </select>
+                        </div>
+
+                        <!-- Amenidades (Checkboxes) -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Amenidades Requeridas</label>
+                            <div class="space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="filter-piscina" class="w-4 h-4 text-brand-600 bg-gray-100 border-gray-300 rounded focus:ring-brand-500">
+                                    <span class="ml-2 text-sm text-gray-600">Piscina 🏊</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="filter-garage" class="w-4 h-4 text-brand-600 bg-gray-100 border-gray-300 rounded focus:ring-brand-500">
+                                    <span class="ml-2 text-sm text-gray-600">Garaje 🚗</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="filter-jardin" class="w-4 h-4 text-brand-600 bg-gray-100 border-gray-300 rounded focus:ring-brand-500">
+                                    <span class="ml-2 text-sm text-gray-600">Jardín 🌳</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Resultados -->
+                <div class="w-full md:w-3/4 bg-white rounded-xl shadow-sm border border-brand-100 overflow-hidden flex flex-col">
+                    <div class="p-4 bg-brand-50 border-b flex justify-between items-center">
+                        <h3 class="font-bold text-brand-900">Resultados de Búsqueda</h3>
+                        <span class="bg-brand-600 text-white text-xs font-bold px-2 py-1 rounded-full" id="resultados-count">0 encontrados</span>
+                    </div>
+                    <div class="overflow-x-auto flex-grow">
+                        <table class="w-full text-sm text-left text-gray-500">
+                            <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3">ID / Promoción</th>
+                                    <th scope="col" class="px-6 py-3 text-right">Precio</th>
+                                    <th scope="col" class="px-6 py-3 text-center">Hab/Baños</th>
+                                    <th scope="col" class="px-6 py-3 text-center">Sup. (m²)</th>
+                                    <th scope="col" class="px-6 py-3 text-center">Extras</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-viviendas-body">
+                                <!-- Filas generadas por JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: Optimización -->
+        <section id="sec-optimizacion" class="content-section p-8 max-w-4xl mx-auto">
+            <header class="mb-10 text-center">
+                <span class="text-5xl mb-4 block">⚙️</span>
+                <h2 class="text-3xl font-bold text-brand-900 mb-2">Recomendaciones de Optimización</h2>
+                <p class="text-brand-600 text-lg">Resumen de las mejores prácticas sugeridas en el reporte técnico para asegurar el rendimiento y la escalabilidad del esquema relacional en producción.</p>
+            </header>
+
+            <div class="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
+                
+                <!-- Punto 1 -->
+                <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                    <div class="flex items-center justify-center w-10 h-10 rounded-full border border-white bg-brand-500 text-white font-bold shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">1</div>
+                    <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-white p-6 rounded-lg shadow-sm border border-brand-100">
+                        <div class="flex items-center mb-2">
+                            <span class="text-xl mr-2">⚡</span>
+                            <h3 class="font-bold text-brand-900 text-lg">Índices de Búsqueda</h3>
+                        </div>
+                        <p class="text-gray-600 text-sm">Añadir un índice B-Tree en la columna <code>precio</code> de la tabla <code>viviendas</code>. Dado que el buscador permite rangos (<code>&lt;= 300000</code>), esto acelerará dramáticamente las búsquedas de los clientes.</p>
+                        <div class="mt-3 bg-gray-800 rounded p-2 overflow-x-auto">
+                            <code class="text-green-400 text-xs">CREATE INDEX idx_precio ON viviendas(precio);</code>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Punto 2 -->
+                <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                    <div class="flex items-center justify-center w-10 h-10 rounded-full border border-white bg-brand-500 text-white font-bold shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">2</div>
+                    <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-white p-6 rounded-lg shadow-sm border border-brand-100">
+                        <div class="flex items-center mb-2">
+                            <span class="text-xl mr-2">☁️</span>
+                            <h3 class="font-bold text-brand-900 text-lg">Integridad de Archivos</h3>
+                        </div>
+                        <p class="text-gray-600 text-sm">Los campos <code>foto</code> y <code>plano_vivienda</code> (definidos como <code>VARCHAR(200)</code>) deben almacenar únicamente la URL o ruta relativa. Las imágenes binarias (BLOBs) degradarían el rendimiento de la BD. Usar AWS S3 o un CDN.</p>
+                    </div>
+                </div>
+
+                <!-- Punto 3 -->
+                <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                    <div class="flex items-center justify-center w-10 h-10 rounded-full border border-white bg-accent-500 text-white font-bold shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">3</div>
+                    <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-white p-6 rounded-lg shadow-sm border border-brand-100 border-l-4 border-l-accent-500">
+                        <div class="flex items-center mb-2">
+                            <span class="text-xl mr-2">🚦</span>
+                            <h3 class="font-bold text-brand-900 text-lg">Estado de Venta</h3>
+                        </div>
+                        <p class="text-gray-600 text-sm">Es crucial añadir una columna <code>estado</code> (ENUM o TINYINT) a la tabla <code>viviendas</code> para evitar inconsistencias en el inventario mostrado. Valores sugeridos: <em>Disponible, Reservada, Vendida</em>.</p>
+                        <div class="mt-3 bg-gray-800 rounded p-2 overflow-x-auto">
+                            <code class="text-green-400 text-xs">ALTER TABLE viviendas ADD estado ENUM('Disponible', 'Reservada', 'Vendida') DEFAULT 'Disponible';</code>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Vanilla JS Logic -->
+    <script>
+        // --- DATA MOCKUP ---
+        // Extrapolating from the provided seed data to make the interactive elements functional and visually appealing.
+        // Base structure strictly follows: viviendas -> promociones_viviendas -> promociones -> empresas
+        
+        const formatMoney = (amount) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount);
+
+        const dbMock = {
+            empresas: [
+                { id: 1, nombre: 'Construcciones Norte S.A.', tipo: 'Constructora' },
+                { id: 2, nombre: 'Inversiones Sur', tipo: 'Promotora' },
+                { id: 3, nombre: 'Agencia Metro', tipo: 'Agencia Inmobiliaria' }
+            ],
+            promociones: [
+                { id: 1, id_empresa: 1, nombre: 'Residencial Los Olivos', poblacion: 'Alcobendas' },
+                { id: 2, id_empresa: 1, nombre: 'Torres del Parque', poblacion: 'Madrid' },
+                { id: 3, id_empresa: 2, nombre: 'Costa Azul', poblacion: 'Málaga' }
+            ],
+            viviendas: [
+                // Seed data exactly from document
+                { id: 1, id_promo: 1, superficie: 95.50, no_habit: 3, num_banos: 2, precio: 210000, terraza: 1, jardin: 0, piscina: 1, garage: 1 },
+                { id: 2, id_promo: 1, superficie: 120.00, no_habit: 4, num_banos: 3, precio: 350000, terraza: 1, jardin: 1, piscina: 1, garage: 1 },
+                // Extrapolated data for demonstration
+                { id: 3, id_promo: 1, superficie: 70.00, no_habit: 2, num_banos: 1, precio: 150000, terraza: 0, jardin: 0, piscina: 1, garage: 0 },
+                { id: 4, id_promo: 2, superficie: 65.00, no_habit: 1, num_banos: 1, precio: 180000, terraza: 1, jardin: 0, piscina: 0, garage: 1 },
+                { id: 5, id_promo: 2, superficie: 85.00, no_habit: 2, num_banos: 2, precio: 240000, terraza: 1, jardin: 0, piscina: 0, garage: 1 },
+                { id: 6, id_promo: 2, superficie: 110.00, no_habit: 3, num_banos: 2, precio: 310000, terraza: 1, jardin: 0, piscina: 0, garage: 1 },
+                { id: 7, id_promo: 3, superficie: 150.00, no_habit: 4, num_banos: 3, precio: 550000, terraza: 1, jardin: 1, piscina: 1, garage: 1 },
+                { id: 8, id_promo: 3, superficie: 90.00, no_habit: 2, num_banos: 2, precio: 290000, terraza: 1, jardin: 0, piscina: 1, garage: 1 },
+                { id: 9, id_promo: 3, superficie: 80.00, no_habit: 2, num_banos: 1, precio: 260000, terraza: 1, jardin: 0, piscina: 1, garage: 0 },
+            ]
+        };
+
+        // --- NAVIGATION LOGIC ---
+        function navigate(sectionId) {
+            // Update buttons
+            document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`nav-${sectionId}`).classList.add('active');
+            
+            // Update sections
+            document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(`sec-${sectionId}`).classList.add('active');
+
+            // Trigger chart render if dashboard is shown and charts aren't rendered
+            if (sectionId === 'dashboard' && !window.chartsRendered) {
+                renderCharts();
+                window.chartsRendered = true;
+            }
+        }
+
+        // --- DASHBOARD CHARTS LOGIC (CHART.JS) ---
+        function renderCharts() {
+            // Process Data for Bar Chart: Valor Cartera por Empresa
+            const empresasMap = {};
+            dbMock.empresas.forEach(e => empresasMap[e.id] = e.nombre);
+            
+            const promoEmpresaMap = {};
+            dbMock.promociones.forEach(p => promoEmpresaMap[p.id] = p.id_empresa);
+
+            const carteraTotales = {};
+            let globalTotal = 0;
+            
+            dbMock.viviendas.forEach(v => {
+                const empId = promoEmpresaMap[v.id_promo];
+                const empName = empresasMap[empId];
+                if (!carteraTotales[empName]) carteraTotales[empName] = 0;
+                carteraTotales[empName] += v.precio;
+                globalTotal += v.precio;
+            });
+
+            // Update stats
+            document.getElementById('stat-total-viviendas').innerText = dbMock.viviendas.length;
+            document.getElementById('stat-precio-medio').innerText = formatMoney(globalTotal / dbMock.viviendas.length);
+            document.getElementById('stat-volumen-total').innerText = formatMoney(globalTotal);
+
+            // Chart 1: Bar
+            const ctxBar = document.getElementById('carteraChart').getContext('2d');
+            new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(carteraTotales),
+                    datasets: [{
+                        label: 'Valor de Cartera (€)',
+                        data: Object.values(carteraTotales),
+                        backgroundColor: ['#3b5b78', '#d97757', '#64748b'],
+                        borderRadius: 6,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // Critical for custom container fitting
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return formatMoney(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '€' + (value/1000) + 'k';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Process Data for Doughnut: Amenidades
+            let conPiscina = 0;
+            let conGarage = 0;
+            let conJardin = 0;
+            
+            dbMock.viviendas.forEach(v => {
+                if(v.piscina === 1) conPiscina++;
+                if(v.garage === 1) conGarage++;
+                if(v.jardin === 1) conJardin++;
+            });
+
+            const ctxDoughnut = document.getElementById('amenidadesChart').getContext('2d');
+            new Chart(ctxDoughnut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Tienen Piscina', 'Tienen Garaje', 'Tienen Jardín'],
+                    datasets: [{
+                        data: [conPiscina, conGarage, conJardin],
+                        backgroundColor: ['#0ea5e9', '#64748b', '#22c55e'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // Critical for custom container fitting
+                    cutout: '65%',
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
+
+        // --- BUSCADOR LOGIC ---
+        const tableBody = document.getElementById('tabla-viviendas-body');
+        
+        function renderTable(data) {
+            tableBody.innerHTML = '';
+            document.getElementById('resultados-count').innerText = `${data.length} encontrados`;
+
+            if (data.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">No se encontraron viviendas con estos criterios.</td></tr>`;
+                return;
+            }
+
+            const promoMap = {};
+            dbMock.promociones.forEach(p => promoMap[p.id] = p.nombre);
+
+            data.forEach(v => {
+                const promoName = promoMap[v.id_promo];
+                const extras = [];
+                if (v.piscina) extras.push('🏊');
+                if (v.garage) extras.push('🚗');
+                if (v.jardin) extras.push('🌳');
+                if (v.terraza) extras.push('☀️');
+
+                const row = document.createElement('tr');
+                row.className = 'bg-white border-b hover:bg-gray-50 table-row-hover transition-colors';
+                row.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-brand-900 whitespace-nowrap">
+                        VIV-${String(v.id).padStart(4, '0')}<br>
+                        <span class="text-xs text-gray-500 font-normal">${promoName}</span>
+                    </td>
+                    <td class="px-6 py-4 text-right font-semibold text-brand-700">
+                        ${formatMoney(v.precio)}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        ${v.no_habit} Hab / ${v.num_banos} Baños
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        ${v.superficie} m²
+                    </td>
+                    <td class="px-6 py-4 text-center text-lg">
+                        ${extras.join(' ')}
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function filterData() {
+            const maxPrice = parseInt(document.getElementById('filter-precio').value);
+            const minHabit = parseInt(document.getElementById('filter-habitaciones').value);
+            const reqPiscina = document.getElementById('filter-piscina').checked;
+            const reqGarage = document.getElementById('filter-garage').checked;
+            const reqJardin = document.getElementById('filter-jardin').checked;
+
+            // Update Label
+            document.getElementById('lbl-precio').innerText = new Intl.NumberFormat('es-ES').format(maxPrice);
+
+            const filtered = dbMock.viviendas.filter(v => {
+                let isValid = true;
+                if (v.precio > maxPrice) isValid = false;
+                if (v.no_habit < minHabit) isValid = false;
+                if (reqPiscina && v.piscina === 0) isValid = false;
+                if (reqGarage && v.garage === 0) isValid = false;
+                if (reqJardin && v.jardin === 0) isValid = false;
+                return isValid;
+            });
+
+            renderTable(filtered);
+        }
+
+        function resetFilters() {
+            document.getElementById('filter-precio').value = 600000;
+            document.getElementById('filter-habitaciones').value = "0";
+            document.getElementById('filter-piscina').checked = false;
+            document.getElementById('filter-garage').checked = false;
+            document.getElementById('filter-jardin').checked = false;
+            filterData();
+        }
+
+        // Attach Event Listeners
+        document.getElementById('filter-precio').addEventListener('input', filterData);
+        document.getElementById('filter-habitaciones').addEventListener('change', filterData);
+        document.getElementById('filter-piscina').addEventListener('change', filterData);
+        document.getElementById('filter-garage').addEventListener('change', filterData);
+        document.getElementById('filter-jardin').addEventListener('change', filterData);
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTable(dbMock.viviendas); // Initial render of all properties
+        });
+
+    </script>
+</body>
+</html>
